@@ -96,6 +96,10 @@ def test_flask_api_endpoints():
     assert res_home.status_code == 200
     assert b"SafeDrive" in res_home.data
 
+    res_health = client.get("/health")
+    assert res_health.status_code == 200
+    assert res_health.get_json()["status"] == "ok"
+
     res_status = client.get("/api/status")
     assert res_status.status_code == 200
     status_json = res_status.get_json()

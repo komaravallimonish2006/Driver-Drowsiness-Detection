@@ -1,0 +1,14 @@
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+tools/
+certs/
+tests/
+models/baseline_model.h5
+models/drowsiness_cnn.keras
+models/drowsiness_cnn.h5
+models/_best_ckpt.keras
+outputs/plots/
+outputs/logs/

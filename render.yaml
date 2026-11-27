@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: driver-drowsiness-detection
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: USE_TFLITE
+        value: "1"
+      - key: HEADLESS
+        value: "1"

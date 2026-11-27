@@ -8,6 +8,7 @@ import base64
 from datetime import datetime, timedelta, timezone
 import ipaddress
 import json
+import os
 import re
 import shutil
 import socket
@@ -131,12 +132,18 @@ def ensure_self_signed_cert(certs_dir: Path = config.CERTS_DIR) -> Tuple[Path, P
 
 def create_app(
     camera_index: int = 0,
-    enable_audio: bool = True,
+    enable_audio: Optional[bool] = None,
     load_cnn: bool = True,
     model_path: Optional[Path] = None,
 ) -> Flask:
     """Create and configure the SafeDrive AI Flask & Mobile PWA application."""
     config.ensure_directories()
+    if enable_audio is None:
+        enable_audio = not bool(
+            os.environ.get("HEADLESS") == "1"
+            or os.environ.get("RENDER")
+            or os.environ.get("VERCEL")
+        )
     app = Flask(
         __name__,
         template_folder=str(config.BASE_DIR / "templates"),
@@ -246,6 +253,17 @@ def create_app(
     @app.route("/")
     def index():
         return render_template("index.html", evaluation=_load_evaluation_summary())
+
+    @app.route("/health")
+    def health():
+        return jsonify(
+            {
+                "status": "ok",
+                "model_loaded": detector.model is not None,
+                "model_name": detector.model_path.name if detector.model_path else "none",
+                "landmark_backend": detector.landmark_detector.backend,
+            }
+        )
 
     @app.route("/manifest.json")
     def pwa_manifest():

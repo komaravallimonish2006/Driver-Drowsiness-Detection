@@ -9,8 +9,9 @@ from typing import Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
+import os
 import config
-from src.backend_compat import load_model_compat, predict_proba_compat
+from src.backend_compat import has_keras, has_tflite_runtime, load_model_compat, predict_proba_compat
 from src.data_preprocessing import enhance_low_light_frame, preprocess_roi
 from src.vision.ear_mar import (
     TemporalStateTracker,
@@ -97,11 +98,26 @@ def _resolve_model_path(model_path: Optional[Path]) -> Optional[Path]:
         p = Path(model_path)
         return p if p.exists() and p.stat().st_size > 0 else None
 
-    for candidate in (
-        config.TRAINED_MODEL_KERAS_PATH,
-        config.TRAINED_MODEL_H5_PATH,
-        config.BASELINE_MODEL_PATH,
-    ):
+    prefer_tflite = (
+        os.environ.get("USE_TFLITE", "").strip() == "1"
+        or (not has_keras() and has_tflite_runtime())
+    )
+    candidates = (
+        (
+            config.TRAINED_MODEL_TFLITE_PATH,
+            config.TRAINED_MODEL_KERAS_PATH,
+            config.TRAINED_MODEL_H5_PATH,
+            config.BASELINE_MODEL_PATH,
+        )
+        if prefer_tflite
+        else (
+            config.TRAINED_MODEL_KERAS_PATH,
+            config.TRAINED_MODEL_H5_PATH,
+            config.TRAINED_MODEL_TFLITE_PATH,
+            config.BASELINE_MODEL_PATH,
+        )
+    )
+    for candidate in candidates:
         if candidate.exists() and candidate.stat().st_size > 0:
             return candidate
     return None

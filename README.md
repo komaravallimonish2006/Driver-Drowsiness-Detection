@@ -101,7 +101,14 @@ python app_web.py --mobile
 Open the printed `https://<your-PC-LAN-IP>:5000` URL on your phone browser (accept the self-signed certificate warning once via *Advanced -> Proceed*), tap **Start Front Camera**, and optionally tap **Install App** / **Add to Home Screen**.
 - Includes **Auto Low-Light AI Boost** (adaptive gamma + LAB-CLAHE before landmark detection), **Night Fill-Light Halo** screen border toggle, **Screen Wake Lock**, and phone **Web Audio** tiered alerts.
 
-### 6. Run Tests
+### 6. Deploy Free 24/7 on Render (`render.com`)
+This repository includes a lightweight `Dockerfile`, `render.yaml`, `requirements-render.txt`, and `models/drowsiness_cnn.tflite` (`9.08 MB`, running via `ai-edge-litert` to fit Render's 512 MB free tier):
+1. Push your latest code to GitHub.
+2. Go to **`https://dashboard.render.com` -> New -> Web Service** (or **New -> Blueprint**).
+3. Connect **`komaravallimonish2006/Driver-Drowsiness-Detection`**.
+4. Render detects `Dockerfile` / `render.yaml` (`Free` plan, health check `/health`) and deploys to `https://<your-service>.onrender.com`.
+
+### 7. Run Tests
 ```bash
 python -m pytest -v -p no:cacheprovider
 ```

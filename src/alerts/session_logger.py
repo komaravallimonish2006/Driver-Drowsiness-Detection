@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 from datetime import datetime, timezone
+import os
 from pathlib import Path
+import tempfile
 import threading
 from typing import Dict, List
 
@@ -40,11 +42,20 @@ class SessionLogger:
         self._ensure_header()
 
     def _ensure_header(self) -> None:
-        self.log_path.parent.mkdir(parents=True, exist_ok=True)
-        if not self.log_path.exists() or self.log_path.stat().st_size == 0:
-            with open(self.log_path, "w", newline="", encoding="utf-8") as handle:
-                writer = csv.writer(handle)
-                writer.writerow(CSV_HEADERS)
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            if not self.log_path.exists() or self.log_path.stat().st_size == 0:
+                with open(self.log_path, "w", newline="", encoding="utf-8") as handle:
+                    writer = csv.writer(handle)
+                    writer.writerow(CSV_HEADERS)
+        except OSError:
+            # Fallback to writable temp directory in read-only serverless containers
+            fallback = Path(tempfile.gettempdir()) / "safedrive_events.csv"
+            self.log_path = fallback
+            if not self.log_path.exists() or self.log_path.stat().st_size == 0:
+                with open(self.log_path, "w", newline="", encoding="utf-8") as handle:
+                    writer = csv.writer(handle)
+                    writer.writerow(CSV_HEADERS)
 
     def log_event(
         self,

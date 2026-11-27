@@ -18,6 +18,7 @@ MODELS_DIR = BASE_DIR / "models"
 BASELINE_MODEL_PATH = MODELS_DIR / "baseline_model.h5"
 TRAINED_MODEL_KERAS_PATH = MODELS_DIR / "drowsiness_cnn.keras"
 TRAINED_MODEL_H5_PATH = MODELS_DIR / "drowsiness_cnn.h5"
+TRAINED_MODEL_TFLITE_PATH = MODELS_DIR / "drowsiness_cnn.tflite"
 TRAINING_METADATA_PATH = MODELS_DIR / "training_metadata.json"
 FACE_LANDMARKER_TASK_PATH = MODELS_DIR / "face_landmarker.task"
 
@@ -92,7 +93,7 @@ CLOUDFLARED_PATH = TOOLS_DIR / "cloudflared.exe"
 
 
 def ensure_directories() -> None:
-    """Create standard project directories if missing."""
+    """Create standard project directories if missing (ignoring read-only cloud filesystems)."""
     for directory in (
         RAW_DATA_DIR,
         PROCESSED_DATA_DIR,
@@ -102,4 +103,7 @@ def ensure_directories() -> None:
         REPORTS_DIR,
         SOUNDS_DIR,
     ):
-        directory.mkdir(parents=True, exist_ok=True)
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
