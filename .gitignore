@@ -1,0 +1,32 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.log
+
+# Large raw datasets & local manifests (generated via `python -m src.data_preprocessing`)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Legacy oversized baseline model (>100 MB GitHub file limit)
+models/baseline_model.h5
+models/_best_ckpt.keras
+
+# Local runtime tools & private TLS certificates
+tools/
+certs/
+*.pem
+*.key
+
+# Environment & IDE
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

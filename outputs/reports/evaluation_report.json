@@ -1,0 +1,172 @@
+{
+  "trained_model": {
+    "samples": 1464,
+    "accuracy": 0.961066,
+    "accuracy_pct": 96.11,
+    "macro_precision": 0.9449,
+    "macro_recall": 0.9623,
+    "macro_f1": 0.95,
+    "weighted_f1": 0.9616,
+    "confusion_matrix": [
+      [
+        316,
+        0,
+        44,
+        1
+      ],
+      [
+        1,
+        464,
+        0,
+        4
+      ],
+      [
+        0,
+        0,
+        186,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        441
+      ]
+    ],
+    "per_class": {
+      "Closed_Eyes": {
+        "precision": 0.9968,
+        "recall": 0.8753,
+        "f1": 0.9322,
+        "support": 361,
+        "correct": 316
+      },
+      "No_yawn": {
+        "precision": 0.9851,
+        "recall": 0.9893,
+        "f1": 0.9872,
+        "support": 469,
+        "correct": 464
+      },
+      "Open_Eyes": {
+        "precision": 0.8087,
+        "recall": 1.0,
+        "f1": 0.8942,
+        "support": 186,
+        "correct": 186
+      },
+      "Yawn": {
+        "precision": 0.9888,
+        "recall": 0.9844,
+        "f1": 0.9866,
+        "support": 448,
+        "correct": 441
+      }
+    },
+    "binary_drowsiness": {
+      "accuracy": 0.961749,
+      "accuracy_pct": 96.17,
+      "precision": 0.9934,
+      "recall_sensitivity": 0.937,
+      "specificity": 0.9924,
+      "f1": 0.9644,
+      "roc_auc": 0.9974,
+      "tp": 758,
+      "fp": 5,
+      "fn": 51,
+      "tn": 650
+    },
+    "model_path": "C:\\Users\\monis\\OneDrive\\Desktop\\driver-drowsiness-detection\\models\\drowsiness_cnn.keras",
+    "model_size_mb": 9.83,
+    "latency_ms_per_image": 26.49,
+    "deduplicated_test_accuracy_pct": 95.98,
+    "deduplicated_test_macro_f1": 0.9501,
+    "deduplicated_test_samples": 1394
+  },
+  "baseline_model": {
+    "samples": 1464,
+    "accuracy": 0.867486,
+    "accuracy_pct": 86.75,
+    "macro_precision": 0.857,
+    "macro_recall": 0.8697,
+    "macro_f1": 0.8381,
+    "weighted_f1": 0.8697,
+    "confusion_matrix": [
+      [
+        216,
+        0,
+        144,
+        1
+      ],
+      [
+        6,
+        445,
+        2,
+        16
+      ],
+      [
+        1,
+        0,
+        182,
+        3
+      ],
+      [
+        3,
+        16,
+        2,
+        427
+      ]
+    ],
+    "per_class": {
+      "Closed_Eyes": {
+        "precision": 0.9558,
+        "recall": 0.5983,
+        "f1": 0.7359,
+        "support": 361,
+        "correct": 216
+      },
+      "No_yawn": {
+        "precision": 0.9653,
+        "recall": 0.9488,
+        "f1": 0.957,
+        "support": 469,
+        "correct": 445
+      },
+      "Open_Eyes": {
+        "precision": 0.5515,
+        "recall": 0.9785,
+        "f1": 0.7054,
+        "support": 186,
+        "correct": 182
+      },
+      "Yawn": {
+        "precision": 0.9553,
+        "recall": 0.9531,
+        "f1": 0.9542,
+        "support": 448,
+        "correct": 427
+      }
+    },
+    "binary_drowsiness": {
+      "accuracy": 0.871585,
+      "accuracy_pct": 87.16,
+      "precision": 0.9614,
+      "recall_sensitivity": 0.7998,
+      "specificity": 0.9603,
+      "f1": 0.8731,
+      "roc_auc": 0.946,
+      "tp": 647,
+      "fp": 26,
+      "fn": 162,
+      "tn": 629
+    },
+    "model_path": "C:\\Users\\monis\\OneDrive\\Desktop\\driver-drowsiness-detection\\models\\baseline_model.h5",
+    "model_size_mb": 273.64,
+    "latency_ms_per_image": 10.999,
+    "deduplicated_test_accuracy_pct": 86.44,
+    "deduplicated_test_macro_f1": 0.8394,
+    "deduplicated_test_samples": 1394
+  },
+  "accuracy_gain_pct": 9.36,
+  "h5_keras_max_prob_diff": 4.6566128730773926e-09
+}

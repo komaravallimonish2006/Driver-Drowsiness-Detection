@@ -1,0 +1,25 @@
+{
+  "name": "SafeDrive AI — Driver Drowsiness Monitor",
+  "short_name": "SafeDrive AI",
+  "description": "Real-time AI driver drowsiness and fatigue monitor with low-light front camera support.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b101b",
+  "theme_color": "#0b101b",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

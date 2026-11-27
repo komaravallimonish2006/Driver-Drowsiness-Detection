@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b101b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SafeDrive AI">
+    <title>SafeDrive AI — Mobile Driver Monitor</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div id="night-halo" class="night-halo hidden" aria-hidden="true"></div>
+
+<div class="app-shell">
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-dot"></span>
+            <div>
+                <h1>SafeDrive <span class="badge">AI</span></h1>
+                <p class="subtitle">Mobile PWA · MobileNetV2 + EAR/MAR + Night Boost</p>
+            </div>
+        </div>
+        <div class="controls">
+            {% if evaluation and evaluation.available %}
+            <div class="accuracy-pill" title="Held-out Test Split (1,464 images)">
+                Test Acc: <strong>{{ evaluation.trained_accuracy_pct }}%</strong>
+                {% if evaluation.accuracy_gain_pct is not none %}
+                <span class="gain">(+{{ evaluation.accuracy_gain_pct }}%)</span>
+                {% endif %}
+            </div>
+            {% endif %}
+            <button id="install-btn" class="btn btn-accent hidden" type="button">Install App</button>
+            <button id="night-light-btn" class="btn btn-secondary" type="button">Night Light: OFF</button>
+            <button id="mute-btn" class="btn btn-secondary" type="button">Audio: ON</button>
+            <button id="reset-btn" class="btn btn-secondary" type="button">Reset</button>
+        </div>
+    </header>
+
+    <div id="tunnel-banner" class="tunnel-banner hidden">
+        <span><strong>Mobile HTTPS URL:</strong> <a id="tunnel-link" href="#" target="_blank" rel="noopener"></a></span>
+        <button id="copy-tunnel-btn" class="btn btn-secondary" type="button">Copy Link</button>
+    </div>
+
+    <main class="dashboard-grid">
+        <section class="left-column">
+            <div class="panel video-panel">
+                <div class="panel-header wrap-header">
+                    <div class="mode-tabs" role="tablist">
+                        <button id="tab-phone" class="mode-tab active" type="button">Phone / Browser Camera</button>
+                        <button id="tab-server" class="mode-tab" type="button">PC Server Webcam</button>
+                    </div>
+                    <div class="badge-group">
+                        <span id="night-badge" class="chip chip-muted hidden">NIGHT BOOST</span>
+                        <span id="stream-badge" class="chip chip-muted">STANDBY</span>
+                    </div>
+                </div>
+
+                <!-- Phone / Browser WebRTC Front Camera View -->
+                <div id="phone-cam-section">
+                    <div class="video-frame-wrap">
+                        <video id="phone-video" class="mirrored" autoplay playsinline muted></video>
+                        <canvas id="overlay-canvas" class="mirrored"></canvas>
+                        <div id="cam-placeholder" class="cam-placeholder">
+                            <p class="ph-title">Ready for Driving Monitor</p>
+                            <p class="ph-sub">Tap <strong>Start Front Camera</strong> to monitor eyes, yawning, and low-light fatigue directly on this device.</p>
+                        </div>
+                    </div>
+
+                    <div id="cam-error" class="notice-banner hidden"></div>
+
+                    <div class="phone-controls-row">
+                        <button id="start-cam-btn" class="btn btn-primary btn-lg" type="button">Start Front Camera</button>
+                        <button id="stop-cam-btn" class="btn btn-danger btn-lg hidden" type="button">Stop Camera</button>
+                        <label class="select-wrap">
+                            <span>Low-Light AI:</span>
+                            <select id="low-light-select">
+                                <option value="auto" selected>Auto (Night Boost)</option>
+                                <option value="always">Always Boost</option>
+                                <option value="off">Off</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Optional Host PC / Server MJPEG View -->
+                <div id="server-cam-section" class="hidden">
+                    <div class="video-frame-wrap">
+                        <img id="server-video-feed" alt="Server Camera Feed">
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel analyzer-panel">
+                <div class="panel-header">
+                    <h2>Image &amp; ROI Diagnostic Analyzer</h2>
+                    <span class="hint">Upload full-face photo or eye/mouth crop</span>
+                </div>
+                <form id="upload-form" class="upload-row">
+                    <input id="image-input" type="file" name="image" accept="image/*" required>
+                    <button class="btn btn-primary" type="submit">Analyze Image</button>
+                </form>
+                <div id="upload-result" class="upload-result hidden">
+                    <img id="upload-preview" alt="Analyzed result">
+                    <div id="upload-details" class="upload-details"></div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="right-column">
+            <div class="panel status-panel sticky-mobile-status">
+                <div class="panel-header">
+                    <h2>Driver Alert State</h2>
+                    <span id="backend-badge" class="chip chip-muted">CNN + Landmarks</span>
+                </div>
+                <div id="status-banner" class="status-banner status-safe">MONITORING</div>
+
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <span class="metric-label">EAR (Eye Ratio)</span>
+                        <span id="val-ear" class="metric-value">0.00</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">MAR (Mouth Ratio)</span>
+                        <span id="val-mar" class="metric-value">0.00</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">PERCLOS</span>
+                        <span id="val-perclos" class="metric-value">0%</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Blinks / Yawns</span>
+                        <span id="val-counts" class="metric-value">0 / 0</span>
+                    </div>
+                </div>
+
+                <div class="prob-bars">
+                    <div class="bar-row">
+                        <div class="bar-label">
+                            <span>CNN Eye Closure Probability</span>
+                            <span id="val-cnn-eye">0%</span>
+                        </div>
+                        <div class="bar-track"><div id="bar-cnn-eye" class="bar-fill"></div></div>
+                    </div>
+                    <div class="bar-row">
+                        <div class="bar-label">
+                            <span>CNN Yawn Probability</span>
+                            <span id="val-cnn-yawn">0%</span>
+                        </div>
+                        <div class="bar-track"><div id="bar-cnn-yawn" class="bar-fill bar-amber"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            {% if evaluation and evaluation.available %}
+            <div class="panel benchmark-panel">
+                <div class="panel-header">
+                    <h2>Verified Model Benchmark</h2>
+                </div>
+                <div class="bench-rows">
+                    <div><span>4-Class Test Accuracy</span><strong>{{ evaluation.trained_accuracy_pct }}%</strong></div>
+                    <div><span>Binary Drowsy Accuracy</span><strong>{{ evaluation.binary_accuracy_pct }}%</strong></div>
+                    <div><span>Macro F1-Score</span><strong>{{ evaluation.macro_f1_pct }}%</strong></div>
+                    <div><span>Baseline CNN Accuracy</span><strong>{{ evaluation.baseline_accuracy_pct }}%</strong></div>
+                    <div><span>Inference Latency</span><strong>{{ evaluation.latency_ms }} ms/ROI</strong></div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="panel log-panel">
+                <div class="panel-header">
+                    <h2>Activity &amp; Fatigue Log</h2>
+                    <span id="fps-badge" class="chip chip-muted">0.0 FPS</span>
+                </div>
+                <ul id="event-log" class="event-log">
+                    <li class="muted">Waiting for session events...</li>
+                </ul>
+            </div>
+        </aside>
+    </main>
+</div>
+
+<script>
+// Service Worker Registration for PWA installability
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}
+
+let deferredPrompt = null;
+const installBtn = document.getElementById('install-btn');
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.classList.remove('hidden');
+});
+installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.classList.add('hidden');
+});
+
+// DOM references
+const statusBanner = document.getElementById('status-banner');
+const muteBtn = document.getElementById('mute-btn');
+const resetBtn = document.getElementById('reset-btn');
+const tunnelBanner = document.getElementById('tunnel-banner');
+const tunnelLink = document.getElementById('tunnel-link');
+const copyTunnelBtn = document.getElementById('copy-tunnel-btn');
+const nightLightBtn = document.getElementById('night-light-btn');
+const nightHalo = document.getElementById('night-halo');
+const nightBadge = document.getElementById('night-badge');
+const uploadForm = document.getElementById('upload-form');
+
+const tabPhone = document.getElementById('tab-phone');
+const tabServer = document.getElementById('tab-server');
+const phoneCamSection = document.getElementById('phone-cam-section');
+const serverCamSection = document.getElementById('server-cam-section');
+const serverVideoFeed = document.getElementById('server-video-feed');
+
+const phoneVideo = document.getElementById('phone-video');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const camPlaceholder = document.getElementById('cam-placeholder');
+const camError = document.getElementById('cam-error');
+const startCamBtn = document.getElementById('start-cam-btn');
+const stopCamBtn = document.getElementById('stop-cam-btn');
+const lowLightSelect = document.getElementById('low-light-select');
+
+let activeMode = 'phone';
+let mediaStream = null;
+let phoneStreaming = false;
+let clientMuted = false;
+let nightLightOn = false;
+let wakeLock = null;
+let audioCtx = null;
+let lastClientBeepAt = 0;
+
+// Offscreen capture canvas (320x240 keeps cellular/Wi-Fi streaming fast)
+const captureCanvas = document.createElement('canvas');
+const captureCtx = captureCanvas.getContext('2d');
+
+function unlockAudio() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+}
+
+function playPhoneAlarm(level) {
+    if (clientMuted || level <= 0) return;
+    const nowMs = performance.now();
+    const cooldown = level >= 3 ? 900 : 1400;
+    if (nowMs - lastClientBeepAt < cooldown) return;
+    lastClientBeepAt = nowMs;
+
+    unlockAudio();
+    if (!audioCtx) return;
+
+    const now = audioCtx.currentTime;
+    const playTone = (freq, startOffset, dur, gainVal) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = level >= 3 ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + dur + 0.02);
+    };
+
+    if (level === 1) {
+        playTone(660, 0, 0.14, 0.25);
+        playTone(880, 0.17, 0.15, 0.25);
+    } else if (level === 2) {
+        playTone(1700, 0, 0.13, 0.45);
+        playTone(2300, 0.16, 0.16, 0.45);
+    } else {
+        playTone(950, 0, 0.18, 0.6);
+        playTone(1650, 0.19, 0.18, 0.6);
+        playTone(950, 0.38, 0.18, 0.6);
+        if (navigator.vibrate) {
+            navigator.vibrate([260, 100, 260]);
+        }
+    }
+}
+
+async function requestWakeLock() {
+    if ('wakeLock' in navigator) {
+        try {
+            wakeLock = await navigator.wakeLock.request('screen');
+        } catch (_) {}
+    }
+}
+
+function releaseWakeLock() {
+    if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && phoneStreaming) {
+        requestWakeLock();
+    }
+});
+
+function drawOverlay(overlay, alertLevel) {
+    const ctx = overlayCanvas.getContext('2d');
+    const vw = phoneVideo.videoWidth;
+    const vh = phoneVideo.videoHeight;
+    if (!vw || !vh) return;
+
+    if (overlayCanvas.width !== phoneVideo.clientWidth || overlayCanvas.height !== phoneVideo.clientHeight) {
+        overlayCanvas.width = phoneVideo.clientWidth;
+        overlayCanvas.height = phoneVideo.clientHeight;
+    }
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    if (!overlay) return;
+
+    // Fit coordinates respecting object-fit: contain scaling
+    const scale = Math.min(overlayCanvas.width / vw, overlayCanvas.height / vh);
+    const drawW = vw * scale;
+    const drawH = vh * scale;
+    const offX = (overlayCanvas.width - drawW) / 2;
+    const offY = (overlayCanvas.height - drawH) / 2;
+    const sx = drawW / overlay.frame_w;
+    const sy = drawH / overlay.frame_h;
+
+    const color = alertLevel === 0 ? '#10b981' : (alertLevel === 1 ? '#f59e0b' : '#ef4444');
+
+    if (overlay.face_bbox) {
+        const [x1, y1, x2, y2] = overlay.face_bbox;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(offX + x1 * sx, offY + y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy);
+    }
+
+    const drawPoly = (pts, stroke) => {
+        if (!pts || !pts.length) return;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => {
+            const px = offX + pt[0] * sx;
+            const py = offY + pt[1] * sy;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.stroke();
+    };
+    drawPoly(overlay.left_eye_pts, '#38bdf8');
+    drawPoly(overlay.right_eye_pts, '#38bdf8');
+    drawPoly(overlay.mouth_pts, '#fbbf24');
+}
+
+function updateStatusUI(data) {
+    statusBanner.textContent = data.status || 'MONITORING';
+    statusBanner.className = 'status-banner';
+    if (data.alert_level >= 2) {
+        statusBanner.classList.add('status-danger');
+    } else if (data.alert_level === 1) {
+        statusBanner.classList.add('status-warn');
+    } else {
+        statusBanner.classList.add('status-safe');
+    }
+
+    document.getElementById('val-ear').textContent = Number(data.ear || 0).toFixed(2);
+    document.getElementById('val-mar').textContent = Number(data.mar || 0).toFixed(2);
+    document.getElementById('val-perclos').textContent = Math.round((data.perclos || 0) * 100) + '%';
+    document.getElementById('val-counts').textContent = `${data.blink_count || 0} / ${data.yawn_count || 0}`;
+
+    const eyePct = Math.round((data.cnn_eye_closed_prob || 0) * 100);
+    const yawnPct = Math.round((data.cnn_yawn_prob || 0) * 100);
+    document.getElementById('val-cnn-eye').textContent = eyePct + '%';
+    document.getElementById('bar-cnn-eye').style.width = eyePct + '%';
+    document.getElementById('val-cnn-yawn').textContent = yawnPct + '%';
+    document.getElementById('bar-cnn-yawn').style.width = yawnPct + '%';
+
+    document.getElementById('fps-badge').textContent = `${Number(data.fps || 0).toFixed(1)} FPS`;
+    const streamBadge = document.getElementById('stream-badge');
+    if (phoneStreaming) {
+        streamBadge.textContent = 'PHONE CAM LIVE';
+        streamBadge.className = 'chip chip-live';
+    } else if (activeMode === 'server' && data.camera_active) {
+        streamBadge.textContent = 'PC CAM LIVE';
+        streamBadge.className = 'chip chip-live';
+    } else {
+        streamBadge.textContent = 'STANDBY';
+        streamBadge.className = 'chip chip-muted';
+    }
+
+    if (data.low_light_active) {
+        nightBadge.textContent = `NIGHT BOOST (L=${Math.round(data.luminance || 0)})`;
+        nightBadge.className = 'chip chip-night';
+    } else {
+        nightBadge.classList.add('hidden');
+    }
+
+    if (data.model_name || data.landmark_backend) {
+        document.getElementById('backend-badge').textContent = `${data.model_name || 'CNN'} | ${data.landmark_backend || ''}`;
+    }
+    if (typeof data.muted === 'boolean') {
+        clientMuted = data.muted;
+        muteBtn.textContent = clientMuted ? 'Audio: MUTED' : 'Audio: ON';
+    }
+    if (data.tunnel_url) {
+        tunnelLink.href = data.tunnel_url;
+        tunnelLink.textContent = data.tunnel_url;
+        tunnelBanner.classList.remove('hidden');
+    }
+}
+
+copyTunnelBtn.addEventListener('click', async () => {
+    if (!tunnelLink.href) return;
+    try {
+        await navigator.clipboard.writeText(tunnelLink.textContent);
+        copyTunnelBtn.textContent = 'Copied!';
+        setTimeout(() => { copyTunnelBtn.textContent = 'Copy Link'; }, 1500);
+    } catch (_) {}
+});
+
+async function pumpPhoneFrame() {
+    if (!phoneStreaming) return;
+    const vw = phoneVideo.videoWidth;
+    const vh = phoneVideo.videoHeight;
+    if (vw > 0 && vh > 0) {
+        const targetW = 320;
+        const targetH = Math.max(180, Math.round((vh / vw) * targetW));
+        captureCanvas.width = targetW;
+        captureCanvas.height = targetH;
+        captureCtx.drawImage(phoneVideo, 0, 0, targetW, targetH);
+
+        const blob = await new Promise((resolve) => captureCanvas.toBlob(resolve, 'image/jpeg', 0.72));
+        if (blob && phoneStreaming) {
+            try {
+                const mode = encodeURIComponent(lowLightSelect.value);
+                const res = await fetch(`/api/process_frame?low_light_mode=${mode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'image/jpeg' },
+                    body: blob,
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    updateStatusUI(data);
+                    drawOverlay(data.overlay, data.alert_level);
+                    playPhoneAlarm(data.alert_level);
+                }
+            } catch (_) {}
+        }
+    }
+    if (phoneStreaming) {
+        setTimeout(pumpPhoneFrame, 45);
+    }
+}
+
+async function startPhoneCamera() {
+    camError.classList.add('hidden');
+    unlockAudio();
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camError.textContent = 'Camera requires HTTPS on mobile browsers. Launch server with "python app_web.py --mobile" and open https://<your-PC-IP>:5000.';
+        camError.classList.remove('hidden');
+        return;
+    }
+
+    try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: { ideal: 'user' },
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            },
+            audio: false,
+        });
+        phoneVideo.srcObject = mediaStream;
+        await phoneVideo.play();
+
+        // Try gentle exposure boost if device supports it
+        const track = mediaStream.getVideoTracks()[0];
+        if (track && track.getCapabilities) {
+            const caps = track.getCapabilities();
+            if (caps.exposureCompensation && lowLightSelect.value !== 'off') {
+                const boost = Math.min(caps.exposureCompensation.max, 1.0);
+                track.applyConstraints({ advanced: [{ exposureCompensation: boost }] }).catch(() => {});
+            }
+        }
+
+        phoneStreaming = true;
+        camPlaceholder.classList.add('hidden');
+        startCamBtn.classList.add('hidden');
+        stopCamBtn.classList.remove('hidden');
+        await requestWakeLock();
+        pumpPhoneFrame();
+    } catch (err) {
+        camError.textContent = `Could not start front camera: ${err.message || err}`;
+        camError.classList.remove('hidden');
+    }
+}
+
+function stopPhoneCamera() {
+    phoneStreaming = false;
+    releaseWakeLock();
+    if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+    }
+    phoneVideo.srcObject = null;
+    const ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    camPlaceholder.classList.remove('hidden');
+    startCamBtn.classList.remove('hidden');
+    stopCamBtn.classList.add('hidden');
+    updateStatusUI({ status: 'MONITORING', alert_level: 0, fps: 0 });
+}
+
+startCamBtn.addEventListener('click', startPhoneCamera);
+stopCamBtn.addEventListener('click', stopPhoneCamera);
+
+tabPhone.addEventListener('click', () => {
+    activeMode = 'phone';
+    tabPhone.classList.add('active');
+    tabServer.classList.remove('active');
+    phoneCamSection.classList.remove('hidden');
+    serverCamSection.classList.add('hidden');
+    serverVideoFeed.removeAttribute('src');
+});
+
+tabServer.addEventListener('click', () => {
+    stopPhoneCamera();
+    activeMode = 'server';
+    tabServer.classList.add('active');
+    tabPhone.classList.remove('active');
+    serverCamSection.classList.remove('hidden');
+    phoneCamSection.classList.add('hidden');
+    serverVideoFeed.src = '/video_feed';
+});
+
+nightLightBtn.addEventListener('click', () => {
+    nightLightOn = !nightLightOn;
+    nightHalo.classList.toggle('hidden', !nightLightOn);
+    nightLightBtn.textContent = nightLightOn ? 'Night Light: ON' : 'Night Light: OFF';
+});
+
+muteBtn.addEventListener('click', async () => {
+    unlockAudio();
+    const res = await fetch('/api/toggle_mute', { method: 'POST' });
+    if (res.ok) {
+        const d = await res.json();
+        clientMuted = Boolean(d.muted);
+        muteBtn.textContent = clientMuted ? 'Audio: MUTED' : 'Audio: ON';
+    }
+});
+
+resetBtn.addEventListener('click', async () => {
+    await fetch('/api/reset_session', { method: 'POST' });
+    pollStatus();
+});
+
+async function pollStatus() {
+    if (phoneStreaming) return;
+    try {
+        const res = await fetch('/api/status');
+        if (res.ok) updateStatusUI(await res.json());
+    } catch (_) {}
+}
+
+async function pollLogs() {
+    try {
+        const res = await fetch('/api/logs');
+        if (!res.ok) return;
+        const data = await res.json();
+        const ul = document.getElementById('event-log');
+        if (!data.events || data.events.length === 0) {
+            ul.innerHTML = '<li class="muted">No fatigue alerts recorded yet.</li>';
+            return;
+        }
+        ul.innerHTML = data.events.slice(0, 12).map(ev =>
+            `<li><strong>${ev.status}</strong> <span>EAR ${ev.ear} · MAR ${ev.mar} · ${ev.timestamp_utc.slice(11, 19)}Z</span></li>`
+        ).join('');
+    } catch (_) {}
+}
+
+uploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById('image-input');
+    if (!fileInput.files.length) return;
+    const fd = new FormData();
+    fd.append('image', fileInput.files[0]);
+    fd.append('low_light_mode', lowLightSelect.value);
+    const res = await fetch('/api/analyze_image', { method: 'POST', body: fd });
+    if (!res.ok) return;
+    const data = await res.json();
+    updateStatusUI(data);
+    document.getElementById('upload-result').classList.remove('hidden');
+    if (data.annotated_image_b64) {
+        document.getElementById('upload-preview').src = data.annotated_image_b64;
+    }
+    const probs = data.roi_class_probs || {};
+    const probText = Object.entries(probs).map(([k, v]) => `${k}: ${(v * 100).toFixed(1)}%`).join(' | ');
+    document.getElementById('upload-details').innerHTML = `
+        <div><strong>Mode:</strong> ${data.mode}</div>
+        <div><strong>Status:</strong> ${data.status}</div>
+        <div><strong>Low-Light Boost:</strong> ${data.low_light_active ? 'Active' : 'Not needed'} (L=${data.luminance})</div>
+        <div><strong>Drowsy Flag:</strong> ${data.is_drowsy ? 'YES (Alert)' : 'NO (Alert Driver)'}</div>
+        ${probText ? `<div><strong>Class Probs:</strong> ${probText}</div>` : ''}
+    `;
+});
+
+setInterval(pollStatus, 900);
+setInterval(pollLogs, 2200);
+pollStatus();
+pollLogs();
+</script>
+</body>
+</html>
